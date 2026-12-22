@@ -1,11 +1,1042 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-    <meta http-equiv="Refresh" content="0; url='https://example.com/'" />
-    <script>window.location.replace("https://example.com/");</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ClariCam</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    :root {
+      --bg-black: #000000;
+      --surface-pill: rgba(24, 24, 26, 0.82);
+      --border-subtle: rgba(255, 255, 255, 0.14);
+      --accent-gold: #ffd426;
+      --red-shutter: #d93829;
+      --text-main: #ffffff;
+      --text-dim: #8e8e93;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-black);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 460px;
+      height: 100%;
+      margin: 0 auto;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Baris EV & Kontrol Atas seperti referensi */
+    .ev-row {
+      padding: 10px 14px 4px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #f2f2f7;
+    }
+
+    .ev-row sup {
+      font-size: 9px;
+      margin-right: 1px;
+    }
+
+    .top-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 12px 8px;
+      z-index: 15;
+    }
+
+    .res-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: var(--surface-pill);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .res-badge span.unit {
+      font-size: 9px;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    .ai-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-pill);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .ai-btn.active {
+      border-color: var(--accent-gold);
+      color: var(--accent-gold);
+    }
+
+    .tools-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-pill);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .tool-icon-btn {
+      background: none;
+      border: none;
+      color: #e5e5ea;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 4px;
+    }
+
+    .tool-tag {
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .tool-tag.lut.active {
+      color: var(--accent-gold);
+      border-color: var(--accent-gold);
+    }
+
+    .tool-tag.log.active {
+      color: #64d2ff;
+      border-color: #64d2ff;
+    }
+
+    /* Area Viewfinder */
+    .viewfinder {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video#cam-video,
+    canvas#cam-canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    .is-ultrawide video,
+    .is-ultrawide canvas {
+      transform: scale(0.82);
+    }
+
+    .is-cinematic video,
+    .is-cinematic canvas {
+      filter: contrast(1.14) saturate(1.18);
+    }
+
+    .is-night video,
+    .is-night canvas {
+      filter: brightness(1.32) contrast(1.08) saturate(0.92);
+    }
+
+    .is-lut video,
+    .is-lut canvas {
+      filter: contrast(1.16) saturate(1.25) hue-rotate(-6deg);
+    }
+
+    .is-log video,
+    .is-log canvas {
+      filter: contrast(0.82) saturate(0.65) brightness(1.06);
+    }
+
+    .cinema-letterbox {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .is-cinematic .cinema-letterbox,
+    .is-ultrawide .cinema-letterbox {
+      opacity: 1;
+    }
+
+    .cinema-letterbox::before,
+    .cinema-letterbox::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 10%;
+      background: #000;
+    }
+
+    .cinema-letterbox::before { top: 0; }
+    .cinema-letterbox::after { bottom: 0; }
+
+    /* Modal / Kartu Masuk: Tentang ClariCam (gaya kartu gelap seperti gambar kanan tanpa bacaan pihak resmi) */
+    #intro-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(8px);
+      transition: opacity 0.25s ease;
+    }
+
+    #intro-modal.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .intro-card {
+      width: 100%;
+      max-width: 350px;
+      border-radius: 26px;
+      padding: 26px 22px 22px;
+      background: #1c1c1e;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+    }
+
+    .intro-cam-icon {
+      width: 54px;
+      height: 40px;
+      margin: 0 auto 14px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #5c6270, #2c303a);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .intro-cam-lens {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #4da3ff, #111827 72%);
+      border: 2px solid #d1d5db;
+    }
+
+    .intro-heading {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent-gold);
+      margin-bottom: 12px;
+    }
+
+    .intro-main-text {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #f5f5f7;
+      margin-bottom: 16px;
+    }
+
+    .intro-thanks {
+      font-size: 13px;
+      line-height: 1.45;
+      color: #d1d1d6;
+      margin-bottom: 22px;
+    }
+
+    .intro-thanks strong {
+      display: block;
+      font-size: 15px;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    .paham-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 16px;
+      background: #636366;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .paham-btn:active {
+      transform: scale(0.98);
+      background: #78787c;
+    }
+
+    /* Kontrol Bawah */
+    .bottom-controls {
+      padding: 8px 14px 18px;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      z-index: 15;
+    }
+
+    .floating-left-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+
+    .live-pill {
+      padding: 6px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 212, 38, 0.45);
+      background: rgba(28, 28, 30, 0.9);
+      color: var(--accent-gold);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .live-pill.off {
+      color: var(--text-dim);
+      border-color: var(--border-subtle);
+    }
+
+    .zoom-selector {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(20, 20, 22, 0.9);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .zoom-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .zoom-btn.active {
+      background: rgba(255, 255, 255, 0.18);
+      color: var(--accent-gold);
+    }
+
+    .mid-shutter-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+    }
+
+    .circle-side-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 212, 38, 0.45);
+      background: rgba(24, 24, 26, 0.9);
+      color: #f5f5f7;
+      font-size: 15px;
+      font-style: italic;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .circle-side-btn.right-target {
+      border-color: var(--border-subtle);
+      font-style: normal;
+      font-size: 14px;
+    }
+
+    /* Tombol Merah Utama */
+    .shutter-outer {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      border: 3.5px solid #ffffff;
+      padding: 4px;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .shutter-outer:active {
+      transform: scale(0.94);
+    }
+
+    .shutter-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: var(--red-shutter);
+    }
+
+    /* Baris Galeri, Mode (FOTO | FOTO MALAM | SINEMATIK), dan Flip */
+    .mode-bar-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .thumb-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--border-subtle);
+      background: #1c1c1e;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .thumb-btn img,
+    .thumb-btn video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .mode-pills {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: rgba(24, 24, 26, 0.92);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .mode-item {
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 5px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .mode-item.active {
+      color: var(--accent-gold);
+      background: rgba(255, 212, 38, 0.14);
+    }
+
+    .flip-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--border-subtle);
+      background: #1c1c1e;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* LIQUID GLASS DI BAWAH TOMBOL MERAH */
+    .liquid-glass-bar {
+      position: relative;
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 22px;
+      overflow: hidden;
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.22) 0%,
+        rgba(255, 255, 255, 0.06) 52%,
+        rgba(125, 211, 252, 0.16) 100%
+      );
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.55),
+        inset 0 -1px 2px rgba(255, 255, 255, 0.12),
+        0 12px 28px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(22px) saturate(185%);
+      -webkit-backdrop-filter: blur(22px) saturate(185%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .liquid-glass-bar::before {
+      content: "";
+      position: absolute;
+      top: -40%;
+      left: -15%;
+      width: 130%;
+      height: 110%;
+      background: radial-gradient(
+        ellipse at 30% 20%,
+        rgba(255, 255, 255, 0.36),
+        transparent 70%
+      );
+      pointer-events: none;
+    }
+
+    .lg-text {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .lg-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: #fff;
+    }
+
+    .lg-sub {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    .lg-actions {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      gap: 6px;
+    }
+
+    .lg-btn {
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .lg-btn.active {
+      background: rgba(255, 255, 255, 0.92);
+      color: #000;
+    }
+
+    /* Toast & Preview Modal */
+    .toast {
+      position: fixed;
+      top: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(30, 30, 34, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 11px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .toast.show { opacity: 1; }
+
+    #preview-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(0, 0, 0, 0.85);
+    }
+
+    #preview-modal.open { display: flex; }
+
+    .preview-card {
+      width: 100%;
+      max-width: 390px;
+      background: #1c1c1e;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 22px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .preview-card img,
+    .preview-card video {
+      width: 100%;
+      max-height: 60vh;
+      border-radius: 14px;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .preview-btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    .preview-btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 12px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: #3a3a3c;
+    }
+
+    .preview-btn.save {
+      background: var(--red-shutter);
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#ffffff;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;">
-    Redirecting...
+<body>
+  <div class="app-shell" id="app-shell">
+    <div class="ev-row"><sup>EV</sup>0,0</div>
+
+    <div class="top-toolbar">
+      <div class="res-badge">
+        <span>2K</span><span class="unit">RES</span>
+        <span>30</span><span class="unit">FPS</span>
+      </div>
+
+      <button class="ai-btn active" id="ai-btn" type="button">AI</button>
+
+      <div class="tools-cluster">
+        <button class="tool-icon-btn" id="flash-btn" type="button" title="Flash">⚡</button>
+        <button class="tool-icon-btn" id="hdr-btn" type="button" title="HDR">◎</button>
+        <button class="tool-tag lut" id="lut-btn" type="button">LUT</button>
+        <button class="tool-tag log" id="log-btn" type="button">LOG</button>
+        <button class="tool-icon-btn" id="about-btn" type="button" title="Tentang ClariCam">⋮⋮</button>
+      </div>
+    </div>
+
+    <div class="viewfinder">
+      <video id="cam-video" autoplay playsinline muted></video>
+      <canvas id="cam-canvas" style="display:none;"></canvas>
+      <div class="cinema-letterbox"></div>
+    </div>
+
+    <div class="bottom-controls">
+      <div class="floating-left-row">
+        <button class="live-pill" id="live-btn" type="button">LIVE ON</button>
+
+        <div class="zoom-selector" aria-label="Zoom & Ultrawide">
+          <button class="zoom-btn" data-zoom="0.6" type="button">0.6</button>
+          <button class="zoom-btn active" data-zoom="1" type="button">1<small>x</small></button>
+          <button class="zoom-btn" data-zoom="2" type="button">2</button>
+          <button class="zoom-btn" data-zoom="3" type="button">3</button>
+          <button class="zoom-btn" data-zoom="5" type="button">5</button>
+        </div>
+
+        <span style="width:46px;"></span>
+      </div>
+
+      <div class="mid-shutter-row">
+        <button class="circle-side-btn" id="f-btn" type="button" title="Apertur / Filter">f</button>
+
+        <button class="shutter-outer" id="shutter-btn" type="button" aria-label="Ambil Foto">
+          <span class="shutter-inner"></span>
+        </button>
+
+        <button class="circle-side-btn right-target" id="focus-btn" type="button" title="Fokus">⌖</button>
+      </div>
+
+      <div class="mode-bar-row">
+        <button class="thumb-btn" id="thumb-btn" type="button" title="Hasil">
+          <span style="font-size:10px;color:#8e8e93;">IMG</span>
+        </button>
+
+        <div class="mode-pills">
+          <button class="mode-item active" data-mode="photo" type="button">FOTO</button>
+          <button class="mode-item" data-mode="night" type="button">FOTO MALAM</button>
+          <button class="mode-item" data-mode="cinematic" type="button">SINEMATIK</button>
+        </div>
+
+        <button class="flip-btn" id="flip-btn" type="button" title="Ganti Kamera">⟳</button>
+      </div>
+
+      <!-- Liquid Glass di bawah tombol merah -->
+      <div class="liquid-glass-bar">
+        <div class="lg-text">
+          <span class="lg-title" id="lg-title">LIQUID GLASS • FOTO</span>
+          <span class="lg-sub" id="lg-sub">Foto Live Aktif • 1x</span>
+        </div>
+        <div class="lg-actions">
+          <button class="lg-btn active" data-preset="photo" type="button">Foto</button>
+          <button class="lg-btn" data-preset="night" type="button">Malam</button>
+          <button class="lg-btn" data-preset="cinema06" type="button">0.6 Sinematik</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kartu Masuk: Tentang ClariCam (tanpa bacaan pihak resmi) -->
+  <div id="intro-modal">
+    <div class="intro-card">
+      <div class="intro-cam-icon">
+        <div class="intro-cam-lens"></div>
+      </div>
+      <div class="intro-heading">Tentang ClariCam</div>
+      <p class="intro-main-text">
+        ClariCam adalah aplikasi camera yang di buat oleh Arkhan
+      </p>
+      <div class="intro-thanks">
+        Special thanks for
+        <strong>Arkhan</strong>
+      </div>
+      <button class="paham-btn" id="paham-btn" type="button">Paham</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div id="preview-modal">
+    <div class="preview-card">
+      <div id="preview-box"></div>
+      <div class="preview-btns">
+        <button class="preview-btn save" id="save-btn" type="button">Simpan</button>
+        <button class="preview-btn" id="close-preview-btn" type="button">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const appShell = document.getElementById("app-shell");
+    const introModal = document.getElementById("intro-modal");
+    const pahamBtn = document.getElementById("paham-btn");
+    const aboutBtn = document.getElementById("about-btn");
+    const videoEl = document.getElementById("cam-video");
+    const canvasEl = document.getElementById("cam-canvas");
+    const liveBtn = document.getElementById("live-btn");
+    const zoomBtns = document.querySelectorAll(".zoom-btn");
+    const modeItems = document.querySelectorAll(".mode-item");
+    const lgBtns = document.querySelectorAll(".lg-btn");
+    const lgTitle = document.getElementById("lg-title");
+    const lgSub = document.getElementById("lg-sub");
+    const lutBtn = document.getElementById("lut-btn");
+    const logBtn = document.getElementById("log-btn");
+    const aiBtn = document.getElementById("ai-btn");
+    const flipBtn = document.getElementById("flip-btn");
+    const shutterBtn = document.getElementById("shutter-btn");
+    const thumbBtn = document.getElementById("thumb-btn");
+    const toastEl = document.getElementById("toast");
+    const previewModal = document.getElementById("preview-modal");
+    const previewBox = document.getElementById("preview-box");
+    const saveBtn = document.getElementById("save-btn");
+    const closePreviewBtn = document.getElementById("close-preview-btn");
+
+    let streamRef = null;
+    let facing = "environment";
+    let mode = "photo"; // 'photo' | 'night' | 'cinematic'
+    let zoomLevel = 1;
+    let liveOn = true;
+    let lutOn = false;
+    let logOn = false;
+    let lastMedia = null;
+    let recorder = null;
+    let chunks = [];
+
+    function notify(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(notify._t);
+      notify._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+    }
+
+    function refreshUI() {
+      appShell.classList.remove("is-night", "is-cinematic", "is-ultrawide", "is-lut", "is-log");
+      if (mode === "night") appShell.classList.add("is-night");
+      if (mode === "cinematic") appShell.classList.add("is-cinematic");
+      if (zoomLevel === 0.6) appShell.classList.add("is-ultrawide");
+      if (lutOn) appShell.classList.add("is-lut");
+      if (logOn) appShell.classList.add("is-log");
+
+      modeItems.forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+      zoomBtns.forEach((b) => b.classList.toggle("active", Number(b.dataset.zoom) === zoomLevel));
+      liveBtn.textContent = liveOn ? "LIVE ON" : "LIVE OFF";
+      liveBtn.classList.toggle("off", !liveOn);
+
+      const labelMap = { photo: "FOTO", night: "FOTO MALAM", cinematic: "SINEMATIK" };
+      lgTitle.textContent = `LIQUID GLASS • ${labelMap[mode]}`;
+      lgSub.textContent = `${liveOn ? "Foto Live Aktif" : "Foto Live Nonaktif"} • ${zoomLevel}x`;
+    }
+
+    async function applyZoomHardware() {
+      if (!streamRef) return;
+      const track = streamRef.getVideoTracks()[0];
+      if (!track || !track.getCapabilities) return;
+      const caps = track.getCapabilities();
+      if (caps.zoom) {
+        const z = Math.max(caps.zoom.min, Math.min(caps.zoom.max, zoomLevel));
+        try { await track.applyConstraints({ advanced: [{ zoom: z }] }); } catch (_) {}
+      }
+    }
+
+    function startLiveRecorder(stream) {
+      if (recorder && recorder.state !== "inactive") {
+        try { recorder.stop(); } catch (_) {}
+      }
+      chunks = [];
+      if (!window.MediaRecorder) return;
+      const mime = ["video/webm;codecs=vp8", "video/webm", "video/mp4"].find((m) => MediaRecorder.isTypeSupported(m));
+      if (!mime) return;
+      try {
+        recorder = new MediaRecorder(stream, { mimeType: mime });
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            chunks.push(ev.data);
+            if (chunks.length > 6) chunks.shift();
+          }
+        };
+        recorder.start(400);
+      } catch (_) {}
+    }
+
+    let simInterval = null;
+    function startSimPreview() {
+      canvasEl.style.display = "block";
+      videoEl.style.display = "none";
+      const ctx = canvasEl.getContext("2d");
+      let t = 0;
+      clearInterval(simInterval);
+      simInterval = setInterval(() => {
+        canvasEl.width = canvasEl.clientWidth || 420;
+        canvasEl.height = canvasEl.clientHeight || 640;
+        t += 0.04;
+        const g = ctx.createLinearGradient(0, 0, canvasEl.width, canvasEl.height);
+        g.addColorStop(0, "#141824");
+        g.addColorStop(0.5 + 0.2 * Math.sin(t), "#24192b");
+        g.addColorStop(1, "#0b0d12");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+      }, 60);
+    }
+
+    async function initCamera() {
+      if (streamRef) streamRef.getTracks().forEach((tr) => tr.stop());
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false
+        });
+        streamRef = s;
+        videoEl.style.display = "block";
+        canvasEl.style.display = "none";
+        videoEl.srcObject = s;
+        await applyZoomHardware();
+        startLiveRecorder(s);
+      } catch (_) {
+        startSimPreview();
+      }
+    }
+
+    function takeShot() {
+      const hasVid = videoEl.style.display !== "none" && videoEl.videoWidth > 0;
+      const w = hasVid ? videoEl.videoWidth : (canvasEl.width || 720);
+      const h = hasVid ? videoEl.videoHeight : (canvasEl.height || 1080);
+      const out = document.createElement("canvas");
+      out.width = w;
+      out.height = h;
+      const ctx = out.getContext("2d");
+
+      if (mode === "night") ctx.filter = "brightness(1.32) contrast(1.08) saturate(0.92)";
+      else if (mode === "cinematic" || zoomLevel === 0.6) ctx.filter = "contrast(1.14) saturate(1.18)";
+
+      if (hasVid) ctx.drawImage(videoEl, 0, 0, w, h);
+      else ctx.drawImage(canvasEl, 0, 0, w, h);
+
+      if (mode === "cinematic" || zoomLevel === 0.6) {
+        const bh = Math.round(h * 0.1);
+        ctx.filter = "none";
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, w, bh);
+        ctx.fillRect(0, h - bh, w, bh);
+      }
+
+      const jpgUrl = out.toDataURL("image/jpeg", 0.92);
+      lastMedia = { url: jpgUrl, video: false, name: `claricam_${mode}_${Date.now()}.jpg` };
+      thumbBtn.innerHTML = `<img src="${jpgUrl}" alt="Foto" />`;
+
+      if (liveOn && chunks.length > 0) {
+        const blob = new Blob(chunks, { type: chunks[0].type || "video/webm" });
+        const vidUrl = URL.createObjectURL(blob);
+        lastMedia = { url: vidUrl, video: true, name: `claricam_live_${Date.now()}.webm` };
+        thumbBtn.innerHTML = `<video src="${vidUrl}" muted autoplay loop playsinline></video>`;
+        notify("Foto Live tersimpan");
+      } else {
+        notify("Foto tersimpan");
+      }
+    }
+
+    pahamBtn.addEventListener("click", () => {
+      introModal.classList.add("hidden");
+      initCamera();
+    });
+
+    aboutBtn.addEventListener("click", () => {
+      introModal.classList.remove("hidden");
+    });
+
+    liveBtn.addEventListener("click", () => {
+      liveOn = !liveOn;
+      refreshUI();
+      notify(liveOn ? "Foto Live aktif" : "Foto Live nonaktif");
+    });
+
+    zoomBtns.forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        zoomLevel = Number(btn.dataset.zoom);
+        if (zoomLevel === 0.6) mode = "cinematic";
+        refreshUI();
+        await applyZoomHardware();
+      });
+    });
+
+    modeItems.forEach((item) => {
+      item.addEventListener("click", async () => {
+        mode = item.dataset.mode;
+        if (mode === "cinematic" && zoomLevel !== 0.6) zoomLevel = 0.6;
+        if (mode === "photo" && zoomLevel === 0.6) zoomLevel = 1;
+        refreshUI();
+        await applyZoomHardware();
+      });
+    });
+
+    lgBtns.forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        lgBtns.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = btn.dataset.preset;
+        if (p === "cinema06") {
+          mode = "cinematic";
+          zoomLevel = 0.6;
+        } else if (p === "night") {
+          mode = "night";
+          zoomLevel = 1;
+        } else {
+          mode = "photo";
+          zoomLevel = 1;
+        }
+        refreshUI();
+        await applyZoomHardware();
+      });
+    });
+
+    lutBtn.addEventListener("click", () => {
+      lutOn = !lutOn;
+      lutBtn.classList.toggle("active", lutOn);
+      refreshUI();
+    });
+
+    logBtn.addEventListener("click", () => {
+      logOn = !logOn;
+      logBtn.classList.toggle("active", logOn);
+      refreshUI();
+    });
+
+    aiBtn.addEventListener("click", () => {
+      aiBtn.classList.toggle("active");
+      notify(aiBtn.classList.contains("active") ? "AI aktif" : "AI nonaktif");
+    });
+
+    flipBtn.addEventListener("click", () => {
+      facing = facing === "environment" ? "user" : "environment";
+      initCamera();
+    });
+
+    shutterBtn.addEventListener("click", takeShot);
+
+    thumbBtn.addEventListener("click", () => {
+      if (!lastMedia) return notify("Belum ada hasil");
+      previewBox.innerHTML = lastMedia.video
+        ? `<video src="${lastMedia.url}" controls autoplay loop playsinline></video>`
+        : `<img src="${lastMedia.url}" alt="Hasil ClariCam" />`;
+      previewModal.classList.add("open");
+    });
+
+    closePreviewBtn.addEventListener("click", () => previewModal.classList.remove("open"));
+
+    saveBtn.addEventListener("click", () => {
+      if (!lastMedia) return;
+      const a = document.createElement("a");
+      a.href = lastMedia.url;
+      a.download = lastMedia.name;
+      a.click();
+    });
+
+    refreshUI();
+  </script>
 </body>
 </html>
